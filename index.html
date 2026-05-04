@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Image OCR Text Editor</title>
+    <meta name="description" content="Upload an image, extract text via OCR, and edit it in real-time with matching fonts and colors.">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Roboto:wght@300;400;500;700&family=Open+Sans:wght@300;400;600;700&family=Lato:wght@300;400;700&family=Playfair+Display:wght@400;500;600;700&family=Merriweather:wght@300;400;700&family=Courier+Prime:wght@400;700&family=Roboto+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <!-- Header -->
+    <header id="app-header">
+        <div class="header-left">
+            <div class="logo-icon">
+                <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="url(#grad)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <defs><linearGradient id="grad" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" style="stop-color:#a78bfa"/><stop offset="100%" style="stop-color:#6366f1"/></linearGradient></defs>
+                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/>
+                </svg>
+            </div>
+            <h1>Image OCR Editor</h1>
+        </div>
+        <div class="header-right">
+            <button id="btn-reset" class="btn btn-ghost" title="Reset" style="display:none;">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>
+                Reset
+            </button>
+            <button id="btn-export" class="btn btn-primary" title="Export Image" style="display:none;">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                Export PNG
+            </button>
+        </div>
+    </header>
+
+    <!-- Upload Area -->
+    <div id="upload-section">
+        <div id="upload-area" tabindex="0" role="button" aria-label="Upload image for OCR">
+            <div class="upload-icon">
+                <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/>
+                </svg>
+            </div>
+            <h2>Drop your image here</h2>
+            <p>or click to browse — supports PNG, JPG, WEBP</p>
+            <div class="upload-hint">
+                <span class="key-hint">⌘V</span> to paste from clipboard
+            </div>
+        </div>
+        <input type="file" id="file-input" accept="image/png,image/jpeg,image/webp" hidden>
+    </div>
+
+    <!-- Progress Overlay -->
+    <div id="progress-overlay" style="display:none;">
+        <div class="progress-card">
+            <div class="progress-spinner"></div>
+            <h3 id="progress-title">Analyzing Image...</h3>
+            <p id="progress-status">Initializing OCR engine</p>
+            <div class="progress-bar-container">
+                <div id="progress-bar" class="progress-bar" style="width:0%"></div>
+            </div>
+            <span id="progress-percent">0%</span>
+        </div>
+    </div>
+
+    <!-- Editor Area -->
+    <div id="editor-section" style="display:none;">
+        <div class="editor-layout">
+            <!-- Canvas Container -->
+            <div id="canvas-container">
+                <canvas id="fabric-canvas"></canvas>
+                <div id="zoom-controls" aria-label="Zoom controls">
+                    <button id="btn-zoom-out" class="btn-zoom" title="Zoom out (Ctrl/Cmd + -)" aria-label="Zoom out">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                    </button>
+                    <button id="btn-zoom-level" class="btn-zoom" title="Reset to fit" aria-label="Reset zoom">100%</button>
+                    <button id="btn-zoom-in" class="btn-zoom" title="Zoom in (Ctrl/Cmd + =)" aria-label="Zoom in">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Properties Sidebar -->
+            <aside id="properties-panel">
+                <!-- Text Properties (shown when text selected) -->
+                <div id="text-properties" style="display:none;">
+                    <h3>
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="4 7 4 4 20 4 20 7"/><line x1="9" y1="20" x2="15" y2="20"/><line x1="12" y1="4" x2="12" y2="20"/></svg>
+                        Text Properties
+                    </h3>
+                    <div class="prop-group">
+                        <label for="prop-font">Font Family</label>
+                        <select id="prop-font">
+                            <option value="Inter">Inter</option>
+                            <option value="Roboto">Roboto</option>
+                            <option value="Open Sans">Open Sans</option>
+                            <option value="Lato">Lato</option>
+                            <option value="Playfair Display">Playfair Display</option>
+                            <option value="Merriweather">Merriweather</option>
+                            <option value="Courier Prime">Courier Prime</option>
+                            <option value="Roboto Mono">Roboto Mono</option>
+                            <option value="Arial">Arial</option>
+                            <option value="Georgia">Georgia</option>
+                            <option value="Times New Roman">Times New Roman</option>
+                        </select>
+                    </div>
+                    <div class="prop-group">
+                        <label for="prop-size">Font Size</label>
+                        <div class="size-control">
+                            <button id="btn-size-down" class="btn-icon" aria-label="Decrease size">−</button>
+                            <input type="number" id="prop-size" min="6" max="200" value="16">
+                            <button id="btn-size-up" class="btn-icon" aria-label="Increase size">+</button>
+                        </div>
+                    </div>
+                    <div class="prop-group">
+                        <label for="prop-color">Text Color</label>
+                        <div class="color-control">
+                            <input type="color" id="prop-color" value="#000000">
+                            <input type="text" id="prop-color-hex" value="#000000" maxlength="7" placeholder="#000000">
+                        </div>
+                    </div>
+                    <div class="prop-group">
+                        <label>Style</label>
+                        <div class="style-buttons">
+                            <button id="btn-bold" class="btn-style" title="Bold"><b>B</b></button>
+                            <button id="btn-italic" class="btn-style" title="Italic"><i>I</i></button>
+                            <button id="btn-underline" class="btn-style" title="Underline"><u>U</u></button>
+                        </div>
+                    </div>
+                    <div class="prop-group">
+                        <label>Content</label>
+                        <textarea id="prop-text" rows="3" placeholder="Edit text here..."></textarea>
+                    </div>
+                </div>
+
+                <!-- No Selection State -->
+                <div id="no-selection">
+                    <div class="empty-state">
+                        <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" opacity="0.4">
+                            <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>
+                        </svg>
+                        <p>Click any text on the image to select and edit it</p>
+                    </div>
+                </div>
+
+                <!-- Detected Texts List -->
+                <div id="text-list-section">
+                    <h3>
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
+                        Detected Text Blocks
+                        <span id="text-count" class="badge">0</span>
+                    </h3>
+                    <div id="text-list"></div>
+                </div>
+            </aside>
+        </div>
+    </div>
+
+    <!-- Scripts -->
+    <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/fabric.js/5.3.1/fabric.min.js"></script>
+    <script src="app.js"></script>
+</body>
+</html>

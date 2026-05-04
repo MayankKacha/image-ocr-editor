@@ -1,0 +1,12 @@
+.DS_Store
+*.png
+*.jpg
+*.jpeg
+*.webp
+
+# IDE
+.idea/
+.vscode/
+
+# Node (if you ever add tooling)
+node_modules/
